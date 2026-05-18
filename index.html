@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>لعبة الذكاء + لوحة ترتيب</title>
+
+<style>
+body{
+    font-family: Arial;
+    text-align:center;
+    background: linear-gradient(135deg,#e6f2ff,#ffffff);
+    padding-top:20px;
+}
+
+.box{
+    background:white;
+    width:420px;
+    margin:auto;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 0 15px rgba(0,0,0,0.2);
+}
+
+input,select{
+    padding:10px;
+    width:90%;
+    margin-top:10px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+
+button{
+    padding:10px;
+    margin-top:10px;
+    cursor:pointer;
+    border:none;
+    border-radius:8px;
+    background:#0077ff;
+    color:white;
+}
+
+button:hover{
+    background:#005fd1;
+}
+
+#leaderboard{
+    margin-top:15px;
+    text-align:right;
+    font-size:14px;
+}
+
+.screen{
+    display:none;
+}
+
+.active{
+    display:block;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="box">
+
+<!-- شاشة البداية -->
+<div id="startScreen" class="screen active">
+    <h2>🤖 لعبة الذكاء</h2>
+    <input id="playerName" placeholder="اكتب اسمك">
+    <br>
+    <button onclick="startGame()">ابدأ اللعب</button>
+</div>
+
+<!-- اللعبة -->
+<div id="gameScreen" class="screen">
+
+<p id="score">النقاط: 0</p>
+<p id="combo">الكومبو: 0</p>
+
+<select id="level">
+<option value="easy">سهل</option>
+<option value="medium">متوسط</option>
+<option value="hard">صعب</option>
+</select>
+
+<p id="hint">...</p>
+
+<input id="guess" placeholder="اكتب إجابتك">
+
+<br>
+
+<button onclick="check()">تأكيد</button>
+
+<p id="result"></p>
+
+</div>
+
+<!-- النهاية -->
+<div id="endScreen" class="screen">
+    <h2>🎉 انتهت اللعبة</h2>
+    <p id="finalScore"></p>
+    <button onclick="restart()">إعادة اللعب</button>
+
+    <h3>🏆 أفضل النتائج</h3>
+    <div id="leaderboard"></div>
+</div>
+
+</div>
+
+<script>
+
+let score=0;
+let combo=0;
+let currentAnswer="";
+let attempts=0;
+let player="";
+
+function generateQuestion(level){
+
+    let easy=[
+        ["حيوان يقول مياو","قط"],
+        ["شيء نكتب به","قلم"],
+        ["نلبسه في القدم","حذاء"]
+    ];
+
+    let medium=[
+        ["كوكب نعيش عليه","الارض"],
+        ["حيوان طويل الرقبة","زرافة"],
+        ["مكان فيه كتب","مكتبة"]
+    ];
+
+    let hard=[
+        ["وسيلة اتصال حديثة","هاتف"],
+        ["ينقل الكهرباء","سلك"],
+        ["مكان تسوق كبير","مول"]
+    ];
+
+    let pool =
+        level==="easy"?easy:
+        level==="medium"?medium:hard;
+
+    return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function showScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+function startGame(){
+    player = document.getElementById("playerName").value || "لاعب";
+
+    score=0;
+    combo=0;
+
+    updateUI();
+    showScreen("gameScreen");
+    nextQuestion();
+}
+
+function nextQuestion(){
+
+    let level=document.getElementById("level").value;
+    let q=generateQuestion(level);
+
+    document.getElementById("hint").innerText="التلميح: "+q[0];
+
+    currentAnswer=q[1];
+    attempts=0;
+
+    document.getElementById("guess").value="";
+    document.getElementById("result").innerText="";
+}
+
+function normalize(t){
+    return t.trim().replace(/\s/g,"").replace("ال","").replace("ة","ه");
+}
+
+function isCorrect(u,a){
+    u=normalize(u);
+    a=normalize(a);
+
+    if(u===a) return true;
+    if(u.includes(a)||a.includes(u)) return true;
+
+    let match=0;
+    for(let i=0;i<Math.min(u.length,a.length);i++){
+        if(u[i]===a[i]) match++;
+    }
+    return match>=Math.min(u.length,a.length)*0.7;
+}
+
+function check(){
+
+    let user=document.getElementById("guess").value;
+    attempts++;
+
+    if(isCorrect(user,currentAnswer)){
+
+        combo++;
+        let bonus=combo>=3?15:10;
+        score+=bonus;
+
+        document.getElementById("result").innerText="🎉 صح! +"+bonus;
+
+        updateUI();
+        setTimeout(nextQuestion,800);
+
+    } else {
+
+        combo=0;
+
+        if(attempts===1){
+            document.getElementById("result").innerText="❌ خطأ حاول مرة ثانية";
+        } else {
+            document.getElementById("result").innerText="💡 الإجابة: "+currentAnswer;
+            setTimeout(nextQuestion,900);
+        }
+    }
+
+    updateUI();
+}
+
+function updateUI(){
+    document.getElementById("score").innerText="النقاط: "+score;
+    document.getElementById("combo").innerText="الكومبو: "+combo;
+}
+
+function endGame(){
+    saveScore();
+
+    document.getElementById("finalScore").innerText=
+    player+" حصل على "+score+" نقطة";
+
+    showLeaderboard();
+    showScreen("endScreen");
+}
+
+function restart(){
+    showScreen("startScreen");
+}
+
+// 🏆 حفظ النتائج
+function saveScore(){
+    let data=JSON.parse(localStorage.getItem("scores")||"[]");
+
+    data.push({name:player,score:score});
+
+    data.sort((a,b)=>b.score-a.score);
+
+    data=data.slice(0,5);
+
+    localStorage.setItem("scores",JSON.stringify(data));
+}
+
+// 🏆 عرض لوحة الترتيب
+function showLeaderboard(){
+
+    let data=JSON.parse(localStorage.getItem("scores")||"[]");
+
+    let html="";
+
+    data.forEach((p,i)=>{
+        html+=`${i+1}. ${p.name} - ${p.score}<br>`;
+    });
+
+    document.getElementById("leaderboard").innerHTML=html || "لا يوجد بيانات";
+}
+
+// تعديل بسيط: نهاية تلقائية بعد 8 أسئلة
+let questionCount=0;
+
+function nextQuestion(){
+
+    if(questionCount>=8){
+        questionCount=0;
+        endGame();
+        return;
+    }
+
+    questionCount++;
+
+    let level=document.getElementById("level").value;
+    let q=generateQuestion(level);
+
+    document.getElementById("hint").innerText="التلميح: "+q[0];
+    currentAnswer=q[1];
+    attempts=0;
+
+    document.getElementById("guess").value="";
+    document.getElementById("result").innerText="";
+}
+
+</script>
+
+</body>
+</html>
